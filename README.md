@@ -3,9 +3,9 @@
 </p>
 <!-- <h1 align="center">Scraptor</h1> -->
 
-Scraptor takes a few unlabeled HTML pages and descriptions of the fields you
-want to extract. It generates XPath selectors you can reuse on pages with
-the same template.
+Scraptor takes a few unlabeled HTML pages that share a template and
+descriptions of the fields to extract. It generates XPath selectors for
+new pages that use that same template.
 
 > **Paper artifacts.** The experiment code and artifacts are in the `experiments` branch.
 
