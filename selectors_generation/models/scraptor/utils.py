@@ -1,5 +1,5 @@
 from copy import deepcopy
-from typing import Any, Literal
+from typing import Any, Literal, Optional
 
 from lxml.etree import _Element, _ElementTree
 from pydantic import TypeAdapter
@@ -11,9 +11,11 @@ from common_utils.html_utils import (
     is_ancestor,
     is_descendant,
 )
-from common_utils.text_utils import normalize_text
-
-from .schemas import TextNodeSignature
+from selectors_generation.executors.metrics.text_metrics import (
+    hard_matching,
+    metrics_from_tp_fp_fns,
+)
+from selectors_generation.models.scraptor.schemas import TextNodeSignature
 
 
 def build_marked_text_dom(dom_tree: _ElementTree) -> tuple[_ElementTree, dict[int, TextNodeSignature]]:
@@ -35,13 +37,13 @@ def _mark_text_nodes(dom_tree: _ElementTree) -> dict[int, TextNodeSignature]:
     Args:
         dom_tree: Etree parsed HTML.
     Returns:
-        text uid -> TextNodeSignature dictionary.
+        text uid -> TextNodeSignature dictionary.    
     """
     text_node_signatures: dict[int, TextNodeSignature] = {}
     counter = 0
 
     def _add_signature(
-            text: str, kind: Literal["text", "tail"], parent: _Element, anchor: _Element | None = None
+            text: str, kind: Literal["text", "tail"], parent: _Element, anchor: Optional[_Element] = None
         ) -> int:
         nonlocal counter
 
@@ -89,25 +91,8 @@ def _mark_text_nodes(dom_tree: _ElementTree) -> dict[int, TextNodeSignature]:
     return text_node_signatures
 
 
-def _normalize_value(value: Any) -> str:
-    return normalize_text(str(value)).lstrip("#").lower()
-
-
-def hard_matching(true: list[Any], pred: list[Any]) -> tuple[int, int, int]:
-    true_set = set(map(_normalize_value, true))
-    pred_set = set(map(_normalize_value, pred))
-    return len(true_set & pred_set), len(pred_set - true_set), len(true_set - pred_set)
-
-
 def get_texts_f1(expected: list[str], extracted: list[str]) -> float:
-    tp, fp, fn = hard_matching(expected, extracted)
-    if fp == fn == 0:
-        return 1.0
-    if not tp:
-        return 0.0
-    precision = tp / (tp + fp)
-    recall = tp / (tp + fn)
-    return 2 * precision * recall / (precision + recall)
+    return metrics_from_tp_fp_fns(tp_fp_fns=[hard_matching(expected, extracted)])["f1_measure"]
 
 
 def get_condensed_tree(tree: _ElementTree, include_xpaths: list[str]) -> _ElementTree:
@@ -152,7 +137,7 @@ def get_condensed_tree(tree: _ElementTree, include_xpaths: list[str]) -> _Elemen
 
     for node in nodes_to_remove:
         remove_node(node)
-
+    
     return condensed_tree
 
 

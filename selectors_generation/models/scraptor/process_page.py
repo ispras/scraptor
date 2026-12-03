@@ -7,9 +7,11 @@ from common_utils.html_chunking import split_tree
 from common_utils.html_cleaners import HtmlCleanerConfig
 from common_utils.html_utils import Html, get_html_from_tree
 from common_utils.llm_utils import LLMTokenizer
-
-from .schemas import PageFingerprint
-from .utils import build_marked_text_dom
+from selectors_generation.models.scraptor.schemas import (
+    IdentificationMode,
+    PageFingerprint,
+)
+from selectors_generation.models.scraptor.utils import build_marked_text_dom
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +21,7 @@ def build_page_fingerprint(
     source_html: str,
     clean_config: HtmlCleanerConfig,
     tokenizer: LLMTokenizer,
+    identification_mode: IdentificationMode,
     max_html_tokens: int,
 ) -> PageFingerprint:
     """Stage 1: Build fingerprint for a single page.
@@ -28,6 +31,7 @@ def build_page_fingerprint(
         source_html: Raw HTML string.
         clean_config: Configuration for cleaning the HTML.
         tokenizer: Tokenizer for counting tokens.
+        identification_mode: Mode for identification.
         max_html_tokens: Maximum number of tokens allowed for the HTML.
 
     Returns:
@@ -36,7 +40,8 @@ def build_page_fingerprint(
     source_page = Html.from_string(source_html, clean_config)
     marked_dom, text_node_signatures = build_marked_text_dom(source_page.clean_dom)
 
-    identification_html = get_html_from_tree(marked_dom)
+    identification_dom = marked_dom if identification_mode == "text_uid" else source_page.clean_dom
+    identification_html = get_html_from_tree(identification_dom)
     num_tokens_identification_html = tokenizer.get_num_tokens(identification_html)
 
     if num_tokens_identification_html <= max_html_tokens:
@@ -47,7 +52,7 @@ def build_page_fingerprint(
         try:
             # Attempt 1: Split the HTML tree into subtrees that fit within the token budget
             chunk_trees = split_tree(
-                marked_dom,
+                identification_dom,
                 get_num_tokens=tokenizer.get_num_tokens,
                 max_tokens_in_tree=max_html_tokens,
             )
@@ -65,10 +70,11 @@ def build_page_fingerprint(
                 identification_html, tokenizer.get_num_tokens, max_html_tokens
             )
             identification_chunks = [truncated_html]
-            num_tokens_identification_chunks = [truncated_tokens]
+            num_tokens_identification_chunks = [truncated_tokens]        
 
     return PageFingerprint(
         page_uuid=page_uuid,
+        identification_mode=identification_mode,
         source_page=source_page,
         marked_dom=marked_dom,
         identification_chunks=identification_chunks,

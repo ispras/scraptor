@@ -9,15 +9,17 @@ const libCode = readFileSync(require.resolve("css-selector-generator"), "utf-8")
 // Out: JSON to stdout {"selector": "..."} or {"error": "..."}
 
 try {
-  const input = JSON.parse(readFileSync(0, "utf-8"));
+  const input = JSON.parse(readFileSync("/dev/stdin", "utf-8"));
   const { html, uids } = input;
 
-  const dom = new JSDOM(html, { runScripts: "outside-only" });
+  const dom = new JSDOM(html, { runScripts: "dangerously" });
   const { window } = dom;
 
   window.CSS = null;
 
-  window.eval(libCode);
+  const scriptEl = window.document.createElement("script");
+  scriptEl.textContent = libCode;
+  window.document.body.appendChild(scriptEl);
 
   const elements = uids
     .map(uid => window.document.querySelector(`[_uid="${uid}"]`))
