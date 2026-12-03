@@ -47,7 +47,7 @@ class TitleDateCountFilter(DatasetFilter):
         def _filter(annotations: list[dict]) -> bool:
             labels = [ann["labels"][0] for ann in annotations]
             return labels.count("title") == 1 and labels.count("publication_date") == 1
-        return dataset.filter(_filter, input_columns=["annotations"], keep_in_memory=True)
+        return dataset.filter(_filter, input_columns=["annotations"])
 
 
 class LanguagesFilter(DatasetFilter):
@@ -61,7 +61,19 @@ class LanguagesFilter(DatasetFilter):
     def apply(self, dataset: Dataset) -> Dataset:
         def _filter(language: str) -> bool:
             return language in self.languages
-        return dataset.filter(_filter, input_columns=["language"], keep_in_memory=True)
+        return dataset.filter(_filter, input_columns=["language"])
+
+
+class SiteFilter(DatasetFilter):
+    """Select pages from the requested sites."""
+
+    def __init__(self, sites: list[str]):
+        self.sites = set(sites)
+
+    def apply(self, dataset: Dataset) -> Dataset:
+        def _filter(site: str) -> bool:
+            return site in self.sites
+        return dataset.filter(_filter, input_columns=["site"])
 
 
 class PagesPerSiteFilter(DatasetFilter):
@@ -107,7 +119,7 @@ class SiteAttrCountFilter(DatasetFilter):
             if site_to_ok_pages_num[site] == num_pages
         }
 
-        return dataset.filter(lambda s: s in keep_sites, input_columns=["site"], keep_in_memory=True)
+        return dataset.filter(lambda s: s in keep_sites, input_columns=["site"])
 
 
 class NewsxlmDatasetWrapper:
@@ -117,6 +129,7 @@ class NewsxlmDatasetWrapper:
         self.filters = {
             "languages": LanguagesFilter,
             "title_date_count": TitleDateCountFilter,
+            "sites": SiteFilter,
             "pages_per_site": PagesPerSiteFilter,
             "site_attr_count": SiteAttrCountFilter,
         }

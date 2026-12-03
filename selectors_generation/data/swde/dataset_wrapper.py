@@ -51,7 +51,19 @@ class VerticalFilter(DatasetFilter):
     def apply(self, dataset: Dataset) -> Dataset:
         def _filter(vertical: str) -> bool:
             return vertical in self.verticals
-        return dataset.filter(_filter, input_columns=["vertical"], keep_in_memory=True)
+        return dataset.filter(_filter, input_columns=["vertical"])
+
+
+class SiteFilter(DatasetFilter):
+    """Select pages from the requested sites."""
+
+    def __init__(self, sites: list[str]):
+        self.sites = set(sites)
+
+    def apply(self, dataset: Dataset) -> Dataset:
+        def _filter(site: str) -> bool:
+            return site in self.sites
+        return dataset.filter(_filter, input_columns=["site"])
 
 
 class PagesPerSiteFilter(DatasetFilter):
@@ -81,6 +93,7 @@ class SwdeDatasetWrapper:
 
         self.filters = {
             "verticals": VerticalFilter,
+            "sites": SiteFilter,
             "pages_per_site": PagesPerSiteFilter,
         }
 
