@@ -50,6 +50,15 @@ def get_langgraph_token_usage(usage_callback: UsageMetadataCallbackHandler) -> d
     }
 
 
+def sum_token_usage(token_usages: list[dict[str, int]]) -> dict[str, int]:
+    """Sum token usage across multiple runs."""
+    total = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+    for usage in token_usages:
+        for key in total:
+            total[key] += usage.get(key, 0)
+    return total
+
+
 class TracingContext:
     def __init__(self) -> None:
         self.callbacks = []
