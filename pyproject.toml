@@ -24,6 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+analytics = ["jupyterlab>=4,<5", "matplotlib>=3.10,<4"]
 langfuse = ["langfuse>=4,<5"]
 related_work = [
     "beautifulsoup4>=4.12,<5",
