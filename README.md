@@ -7,119 +7,77 @@ Scraptor takes a few unlabeled HTML pages that share a template and
 descriptions of the fields to extract. It generates XPath selectors for
 new pages that use that same template.
 
-> **Paper artifacts.** The experiment code and artifacts are in the `experiments` branch.
+This branch contains the benchmark experiments and the notebooks for
+reproducing the paper's results. Run the commands below from the repository root.
 
-## 🛠️ Install
+## 1. Install Python dependencies
 
-### 1. Python 3.14 and uv
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following from the repository root.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+For the base environment, run:
 
 ```sh
 uv sync --locked
 ```
 
-### 2. Node.js and npm
-
-Scraptor calls a JavaScript helper through Node.js to algorithmically generate selectors
-from identified nodes in the HTML during repair loop. 
-
-Selector generation was tested with Node.js 24.14.1 and npm 11.21.0. Install
-[Node.js 24](https://nodejs.org/en/download). npm comes with Node.js.
-
-If you use nvm and want the exact tested versions:
+For the full environment with the baseline methods, analysis notebooks, and
+optional Langfuse tracing, run:
 
 ```sh
-nvm install 24.14.1
-nvm use 24.14.1
-npm install --global npm@11.21.0
+uv sync --locked --all-extras
 ```
 
-From the repository root, install the JavaScript dependencies of [`css-selector-generator`](https://github.com/fczbkk/css-selector-generator):
+## 2. Install Scraptor's JavaScript dependencies
+
+Scraptor uses Node.js during algorithmic XPath repair. The tested versions
+are Node.js 24.14.1 and npm 11.21.0.
 
 ```sh
-npm ci --prefix scraptor/css-selector-generator
+npm ci --prefix selectors_generation/models/scraptor/css-selector-generator
 ```
 
-## ⚙️ Configure the model
+## 3. Prepare the benchmark datasets
 
-Copy `.env.example` to `.env` and set these variables.
+Prepare SWDE, Extended SWDE, or NewsXLM under `datasets/`.
+[Dataset download and build instructions](selectors_generation/data/README.md)
 
-- `OPENAI_BASE_URL` is the URL of a custom OpenAI-compatible endpoint. Leave it unset for OpenAI.
-- `OPENAI_API_KEY` is the API key for your endpoint.
-- `SCRAPTOR_MODEL` is the model name accepted by your endpoint.
-- `SCRAPTOR_TOKENIZER` is a Hugging Face tokenizer ID or a local tokenizer directory. Scraptor uses it to count HTML tokens.
-- `SCRAPTOR_CONTEXT_LENGTH` is the context limit in tokens supported by your endpoint.
+## 4. Configure model access
 
-### Optional Langfuse tracing
+Copy `.env.example` to `.env` and set the options for your method.
 
-Install the extra below and configure tracing in `.env`.
+- `OPENAI_API_KEY` and `LLM_MODEL` configure the inference endpoint and model for Scraptor, AutoScraper, and XPath Agent. Set `OPENAI_BASE_URL` for a custom OpenAI-compatible endpoint.
+- `LLM_TOKENIZER` and `LLM_CONTEXT_LENGTH` configure Scraptor's tokenizer and context limit. The tokenizer can be a Hugging Face ID or a local directory.
+- Co-Scraper uses Qwen-HTML through vLLM or an existing OpenAI-compatible endpoint. [Co-Scraper setup](selectors_generation/models/coscraper_author/README.md)
+- For optional Langfuse tracing, set `LANGFUSE_TRACING=true`, `LANGFUSE_PUBLIC_KEY`, and `LANGFUSE_SECRET_KEY`. Set `LANGFUSE_BASE_URL` for a custom Langfuse endpoint.
 
-- `LANGFUSE_TRACING=true` enables tracing.
-- `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are your Langfuse project keys.
-- `LANGFUSE_BASE_URL` is optional and points to a custom Langfuse endpoint.
+The paper uses a 131,072-token context, Gemma in instant mode, and an
+8,192-token thinking budget for Qwen3.6.
+
+## 5. Run an experiment
+
+Run Scraptor on the `auto` vertical of SWDE with the benchmark defaults.
 
 ```sh
-uv sync --locked --extra langfuse
+uv run --locked python -m selectors_generation.executors.vertical_executor \
+  --generator scraptor --dataset swde --data-path datasets/swde --vertical auto
 ```
 
-## 🦖 Generate selectors from the included pages
+For the baseline methods, select `xpath-agent`, `autoscraper`, or
+`co-scraper` with `--generator` and include `--extra related_work` in
+`uv run`. The defaults use three disjoint sets of three seed pages and one
+run per set. Evaluation uses 100 pages per site starting at index 99 for SWDE
+and Extended SWDE, and 10 pages starting at index 9 for NewsXLM.
+NewsXLM uses English pages with annotations for all five target attributes.
 
-From the repository root, run:
+Each invocation writes to a new `experiment-*/` directory under
+`--output-dir` (`artifacts/` by default). For the main Scraptor comparison,
+use the reports under `voting_variants/self_agreement_f1/`.
 
 ```sh
-uv run --locked python example.py
+uv run --locked python -m selectors_generation.executors.vertical_executor --help
 ```
 
-The example reads three synthetic vehicle information pages under `data/example/` and prints the
-generated XPaths. Progress logs report page identification,
-algorithmic generation, each LLM repair iteration, and voting results.
+## 6. Reproduce the paper tables
 
-## 📄 Try with your own HTML pages
-
-Pick a few HTML pages that share a template and describe the fields to extract.
-Pass the pages to the Python API as a list of dictionaries or a Hugging Face
-`datasets.Dataset`. Each page needs a unique string `uuid` and an `html`
-string. If your dataset contains multiple sites or page types, select the
-subset for one site and page type.
-
-The example below shows how to call Scraptor from Python with your own pages.
-
-```python
-import os
-
-from dotenv import load_dotenv
-
-from scraptor import ScraptorModelWrapper
-
-load_dotenv()
-pages = [
-    {"uuid": "book-1", "html": "<main><h1>River Atlas</h1></main>"},
-    {"uuid": "book-2", "html": "<main><h1>Mountain Atlas</h1></main>"},
-    {"uuid": "book-3", "html": "<main><h1>Forest Atlas</h1></main>"},
-]
-schema = {
-    "description": "Book product page",
-    "attributes": {"title": {"description": "Book title"}},
-}
-model = ScraptorModelWrapper(
-    model_provider="openai",
-    model_name=os.environ["SCRAPTOR_MODEL"],
-    base_url_env="OPENAI_BASE_URL",
-    api_key_env="OPENAI_API_KEY",
-    tokenizer_name_or_path=os.environ["SCRAPTOR_TOKENIZER"],
-    max_context_length=int(os.environ["SCRAPTOR_CONTEXT_LENGTH"]),
-)
-result = model.generate_selectors(
-    vertical="book",
-    vertical_schema=schema,
-    site="example",
-    site_generation_ds=pages,
-)
-print(result.selectors)
-print(model.extract_page("<main><h1>Ocean Atlas</h1></main>", result.selectors))
-```
-
-If you have a Hugging Face `Dataset`, pass it as `site_generation_ds=dataset`.
-The dataset needs `uuid` and `html` columns. To install Hugging Face Datasets,
-run `uv sync --locked --inexact --extra datasets`. 
+For the main tables, download the archived job artifacts and install the
+`analytics` extra. Local datasets are needed to recompute some ablation
+results. [Analysis notebooks and artifact setup](selectors_generation/analytics/README.md)
