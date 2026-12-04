@@ -56,4 +56,4 @@ uv run --locked python -m selectors_generation.data.newsxlm.build_hf \
 
 ## Use a prepared dataset
 
-Pass the saved directory as `--data-path` to the [experiment CLI](../../README.md#-run-experiments-locally). Use `--dataset swde`, `--dataset extended-swde`, or `--dataset newsxlm` to match the dataset.
+Pass the saved directory as `--data-path` to the [experiment CLI](../../README.md#5-run-an-experiment). Use `--dataset swde`, `--dataset extended-swde`, or `--dataset newsxlm` to match the dataset.
